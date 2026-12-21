@@ -30,6 +30,12 @@ Ajoute un secret Codespaces nommé `GH_PAT` : GitHub > Settings > Codespaces > S
 
 Voir `extras/wake-vm.js`. Il exige des secrets `GH_CODESPACE_TOKEN` et `CODESPACE_NAME` côté serveur NEXUS.
 
+- `GET /api/vm-status` : état du Codespace et de la VM.
+- `POST /api/wake-vm` : démarre le Codespace et rend la main tout de suite ; le navigateur interroge ensuite `/api/vm-status` toutes les 5 secondes.
+- `ensureVmAwake()` : pour le serveur, avant une commande de l'agent : réveille si besoin et attend jusqu'à 3 minutes.
+
+Ce qui est gardé à l'arrêt : les fichiers du dossier `/workspace` de la VM, le jeton et l'adresse. Ce qui est perdu : les programmes en cours (serveurs de test, navigateur).
+
 ## Économiser les heures gratuites (arrêt automatique)
 
 Un Codespace 2 cœurs consomme 2 heures de quota par heure réelle : le quota de 120 h donne donc environ **60 h par mois**.
