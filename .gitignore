@@ -1,0 +1,4 @@
+# Le jeton de la VM est généré dans ce fichier : ne jamais le publier
+sandbox/.env
+.env
+node_modules/

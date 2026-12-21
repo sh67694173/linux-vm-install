@@ -1,0 +1,16 @@
+{
+  "name": "NEXUS VM",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "NEXUS Sandbox",
+      "onAutoForward": "silent"
+    }
+  },
+  "postStartCommand": "nohup bash .devcontainer/post-start.sh > /tmp/post-start.log 2>&1 &"
+}

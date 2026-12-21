@@ -1,0 +1,30 @@
+services:
+  nexus-sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        WITH_DESKTOP: ${WITH_DESKTOP:-false}
+    container_name: nexus-linux-vm
+    restart: unless-stopped
+    environment:
+      - PORT=8080
+      - WORKSPACE_DIR=/workspace
+      - SANDBOX_TOKEN=${SANDBOX_TOKEN:?Set SANDBOX_TOKEN in .env before starting}
+      - MAX_EXEC_TIMEOUT_MS=60000
+    ports:
+      # Bind only to loopback so external traffic goes exclusively through Cloudflare Tunnel
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - nexus_workspace:/workspace
+    # Hardening: drop unnecessary Linux capabilities and limit resources
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: "2.0"
+    mem_limit: "4g"
+    pids_limit: 512
+
+volumes:
+  nexus_workspace:
