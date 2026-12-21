@@ -1,0 +1,97 @@
+#cloud-config
+# NEXUS VM : installation automatique sur Oracle Cloud (Ubuntu 24.04, ARM).
+# À coller dans : Create instance > Advanced options > Management > Cloud-init script.
+#
+# AVANT DE COLLER : remplace METS_TON_JETON_ICI (ligne SANDBOX_TOKEN plus bas) par TON jeton
+# secret : 40 caractères au hasard, lettres et chiffres seulement. Garde le même jeton
+# pour NEXUS > Settings > Secrets > SANDBOX_TOKEN. Ne le partage jamais.
+
+write_files:
+  - path: /root/nexus-install.sh
+    permissions: "0700"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      exec > >(tee -a /var/log/nexus-install.log) 2>&1
+
+      # ---------- RÉGLAGES ----------
+      SANDBOX_TOKEN="METS_TON_JETON_ICI"
+      REPO="https://github.com/sh67694173/linux-vm-install.git"
+      AUTO_UPDATE="oui"   # "oui" : met à jour le kit depuis GitHub toutes les 15 min ; "non" : jamais
+      # ------------------------------
+
+      if ! [[ "$SANDBOX_TOKEN" =~ ^[A-Za-z0-9]{32,}$ ]]; then
+        echo "ERREUR : SANDBOX_TOKEN invalide (32 caractères minimum, lettres et chiffres seulement). Rien n'est installé."
+        exit 1
+      fi
+
+      export DEBIAN_FRONTEND=noninteractive
+      echo "== [1/7] Paquets de base"
+      apt-get update -y
+      apt-get install -y git curl ca-certificates iptables-persistent
+
+      echo "== [2/7] Docker"
+      curl -fsSL https://get.docker.com | sh
+      systemctl enable --now docker
+
+      echo "== [3/7] Pare-feu (ports 80 et 443)"
+      iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -j ACCEPT
+      netfilter-persistent save
+
+      echo "== [4/7] Kit NEXUS"
+      rm -rf /opt/nexus
+      git clone --depth 1 "$REPO" /opt/nexus
+      umask 077
+      printf 'SANDBOX_TOKEN=%s\nWITH_DESKTOP=false\n' "$SANDBOX_TOKEN" > /opt/nexus/sandbox/.env
+      umask 022
+      (cd /opt/nexus/sandbox && docker compose up -d --build)
+
+      echo "== [5/7] Adresse HTTPS gratuite"
+      IP="$(curl -4 -fsS --retry 5 https://ifconfig.me)"
+      HOST="${IP//./-}.sslip.io"
+      mkdir -p /opt/nexus-caddy
+      printf '%s {\n  reverse_proxy 127.0.0.1:8080\n}\n' "$HOST" > /opt/nexus-caddy/Caddyfile
+      docker rm -f nexus-caddy >/dev/null 2>&1 || true
+      docker run -d --name nexus-caddy --restart unless-stopped --network host \
+        -v /opt/nexus-caddy/Caddyfile:/etc/caddy/Caddyfile:ro \
+        -v nexus_caddy_data:/data caddy:2
+
+      echo "== [6/7] Mise à jour automatique : $AUTO_UPDATE"
+      cat > /usr/local/bin/nexus-update.sh <<'EOS'
+      #!/usr/bin/env bash
+      set -e
+      cd /opt/nexus
+      git fetch -q origin main
+      if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+        git reset -q --hard origin/main
+        cd sandbox && docker compose up -d --build
+      fi
+      EOS
+      chmod 0755 /usr/local/bin/nexus-update.sh
+      cat > /etc/systemd/system/nexus-update.service <<'EOS'
+      [Unit]
+      Description=Mise à jour du kit NEXUS
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/nexus-update.sh
+      EOS
+      cat > /etc/systemd/system/nexus-update.timer <<'EOS'
+      [Unit]
+      Description=Mise à jour du kit NEXUS toutes les 15 minutes
+      [Timer]
+      OnBootSec=5min
+      OnUnitActiveSec=15min
+      [Install]
+      WantedBy=timers.target
+      EOS
+      systemctl daemon-reload
+      if [ "$AUTO_UPDATE" = "oui" ]; then
+        systemctl enable --now nexus-update.timer
+      fi
+
+      echo "== [7/7] Terminé"
+      echo "SANDBOX_URL = https://$HOST"
+      echo "Test : ouvre https://$HOST/health dans un navigateur"
+
+runcmd:
+  - [bash, /root/nexus-install.sh]

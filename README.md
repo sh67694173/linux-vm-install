@@ -36,7 +36,19 @@ Voir `extras/wake-vm.js`. Il exige des secrets `GH_CODESPACE_TOKEN` et `CODESPAC
 
 Ce qui est gardé à l'arrêt : les fichiers du dossier `/workspace` de la VM, le jeton et l'adresse. Ce qui est perdu : les programmes en cours (serveurs de test, navigateur).
 
+## Hébergement Oracle Cloud Always Free (toujours allumé, adresse stable)
+
+Voir `oracle/cloud-init.yaml` : script à coller dans *Create instance > Advanced options > Management > Cloud-init script*. Il installe Docker et le kit, ouvre les ports 80 et 443, donne une adresse HTTPS gratuite (`https://<ip-avec-tirets>.sslip.io`) et met le kit à jour toutes les 15 minutes depuis ce dépôt (`AUTO_UPDATE`).
+
+Avant de le coller, remplace `METS_TON_JETON_ICI` par ton jeton (32 caractères minimum, lettres et chiffres). Le même jeton va dans NEXUS > Settings > Secrets > `SANDBOX_TOKEN`. Le script refuse un jeton invalide avant d'installer quoi que ce soit.
+
+Dans la console Oracle, ajoute aussi une règle d'entrée (Security List du sous-réseau) : source `0.0.0.0/0`, TCP, ports `80,443`. Journal d'installation sur la machine : `/var/log/nexus-install.log`.
+
+Sur Oracle, `.devcontainer/` et `extras/wake-vm.js` ne servent pas : la machine ne s'éteint pas.
+
 ## Économiser les heures gratuites (arrêt automatique)
+
+*(Codespaces seulement.)*
 
 Un Codespace 2 cœurs consomme 2 heures de quota par heure réelle : le quota de 120 h donne donc environ **60 h par mois**.
 
