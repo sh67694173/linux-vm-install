@@ -30,7 +30,24 @@ Ajoute un secret Codespaces nommé `GH_PAT` : GitHub > Settings > Codespaces > S
 
 Voir `extras/wake-vm.js`. Il exige des secrets `GH_CODESPACE_TOKEN` et `CODESPACE_NAME` côté serveur NEXUS.
 
+## Économiser les heures gratuites (arrêt automatique)
+
+Un Codespace 2 cœurs consomme 2 heures de quota par heure réelle : le quota de 120 h donne donc environ **60 h par mois**.
+
+`.devcontainer/idle-watchdog.sh` éteint le Codespace tout seul :
+
+- Chaque minute, il lit `idleSeconds` dans `/health` : le temps écoulé depuis la dernière demande de NEXUS.
+- Après **10 minutes** sans demande (`IDLE_MINUTES`), il arrête le Codespace.
+- Il ne l'arrête **pas** si un travail tourne dans la VM (processeur du conteneur à 15 % ou plus).
+- Il ne l'arrête **pas** si le fichier `/tmp/keep-awake` existe. Crée-le (`touch /tmp/keep-awake`) quand tu travailles à la main dans le Codespace, et supprime-le ensuite.
+- Si le kit est injoignable pendant 30 minutes, il arrête aussi le Codespace.
+
+Journal : `/tmp/watchdog.log`.
+
+Filet de sécurité en plus : GitHub > Settings > Codespaces > **Default idle timeout**, mets 10 minutes.
+
 ## Dépannage
 
 - `/tmp/nexus.log` : journal du démarrage du kit.
 - `/tmp/post-start.log` : journal du script de démarrage.
+- `/tmp/watchdog.log` : journal de l'arrêt automatique.

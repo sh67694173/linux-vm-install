@@ -17,6 +17,9 @@ const MAX_EXEC_TIMEOUT_MS = Math.min(
 );
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const MAX_OUTPUT_CHARS = 32000;
+// Dernière requête autorisée (commande, fichier, navigateur). Sert au gardien
+// .devcontainer/idle-watchdog.sh pour éteindre le Codespace quand la VM n'est plus utilisée.
+let lastActivity = Date.now();
 
 if (!SANDBOX_TOKEN) {
   console.error('[NEXUS Sandbox] FATAL: SANDBOX_TOKEN environment variable is required.');
@@ -144,6 +147,7 @@ const server = http.createServer(async (req, res) => {
         memoryTotalMb: Math.round(memTotal / (1024 * 1024)),
         memoryFreeMb: Math.round(memFree / (1024 * 1024)),
         uptimeSeconds: Math.round(os.uptime()),
+        idleSeconds: Math.round((Date.now() - lastActivity) / 1000),
         workspace: WORKSPACE_DIR,
         runtimes,
       });
@@ -153,6 +157,7 @@ const server = http.createServer(async (req, res) => {
     if (!isAuthorized(req)) {
       return sendJson(res, 401, { error: 'Unauthorized: valid SANDBOX_TOKEN required.' });
     }
+    lastActivity = Date.now();
 
     if (method === 'POST' && url.pathname === '/exec') {
       const body = await readJsonBody(req);
